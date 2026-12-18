@@ -87,11 +87,11 @@ Guardrails:
 
 | Status | When | Body |
 | --- | --- | --- |
-| `200` | Still generated | `{ "image": "data:image/…", "source": "gemini" }` |
+| `200` | Still generated | `{ "image": "data:image/…", "source": "cloudflare" }` (or `"gemini"`) |
 | `400` | Broken JSON or prompt too short | `{ "error": "…" }` |
 | `429` | Local limit (8 requests per minute) or Gemini image quota reached | `{ "error": "…" }`, with `Retry-After` |
 | `502` | Gemini image model failed | `{ "error": "…" }` |
-| `503` | `GEMINI_API_KEY` is not set | `{ "error": "…" }` |
+| `503` | No image provider configured (no Cloudflare credentials and no Gemini key) | `{ "error": "…" }` |
 
 When `/api/thumbnail` fails or is rate-limited, the studio shows a short notice in the Thumbnail panel and keeps the palette concept card in the preview. Both routes share the same in-memory rate-limiter helper in `lib/cuekit/rate-limit.ts`.
 
@@ -111,4 +111,4 @@ lib/cuekit/             Types, presets, sample data, pack helpers, draft builder
 
 ## Verified
 
-Type check and production build pass. The studio flow was tested in a browser with a real Gemini key: generate, inline title editing (live count badge, `Enter`/blur save, `Escape` cancel, click inside the card), toggle hashtags, live preview, copy, history, theme toggle, and the API guardrails. The share card was fetched and viewed at 1200×630, and the `og:` and `twitter:` tags were checked on `/` and `/studio`. The thumbnail pipeline was tested for `/api/generate` (`visualPrompt` and `palette`), `/api/thumbnail` validation and rate limits, preset-scoped static art, background still requests with shimmer, the palette fallback card, and the **Regenerate Frame** action. A successful image from Gemini was not observed because the test key has zero free-tier quota for image models; that path was checked with a mocked response and the real quota response took the fallback-card path. Full logs, metadata checks, and layout measurements are in [TEST_RESULTS.md](./TEST_RESULTS.md).
+Type check and production build pass. The studio flow was tested in a browser with a real Gemini key: generate, inline title editing (live count badge, `Enter`/blur save, `Escape` cancel, click inside the card), toggle hashtags, live preview, copy, history, theme toggle, and the API guardrails. The share card was fetched and viewed at 1200×630, and the `og:` and `twitter:` tags were checked on `/` and `/studio`. The thumbnail pipeline was tested for `/api/generate` (`visualPrompt` and `palette`), `/api/thumbnail` validation and rate limits, preset-scoped static art, background still requests with shimmer, the palette fallback card, and the **Regenerate Frame** action. A real concept frame was generated successfully via Cloudflare Workers AI (`source: "cloudflare"`, JPEG), and the Gemini image fallback path was exercised (it returns `429` on the test key's zero free-tier quota and falls back to the palette card). Full logs, metadata checks, and layout measurements are in [TEST_RESULTS.md](./TEST_RESULTS.md).
