@@ -1,7 +1,8 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { AlertCircle, AtSign, Film, Loader2, Music2, Smartphone, Tv } from 'lucide-react'
+import { AlertCircle, AtSign, Film, Loader2, Music2, Smartphone, Tv, X } from 'lucide-react'
+import { useRef } from 'react'
 import { FORMATS, PROJECT_TYPES, TOPIC_MAX, VIBES, type PackInput } from '@/lib/cuekit/types'
 import { cn } from '@/lib/utils'
 import { Kbd, Segmented, Spotlight } from './primitives'
@@ -34,6 +35,7 @@ export function ControlPanel({
   error: string | null
 }) {
   const remaining = TOPIC_MAX - input.topic.length
+  const topicRef = useRef<HTMLTextAreaElement>(null)
 
   return (
     <Spotlight as="section" aria-labelledby="studio-title" className="flex flex-col">
@@ -54,19 +56,36 @@ export function ControlPanel({
           <FieldLabel
             htmlFor="topic"
             hint={
-              <span
-                className={cn(
-                  'font-mono text-[10px] tabular-nums',
-                  remaining < 40 ? 'text-primary' : 'text-muted-foreground',
+              <div className="flex items-center gap-2">
+                {input.topic.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange({ topic: '' })
+                      topicRef.current?.focus()
+                    }}
+                    aria-label="Clear concept"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground"
+                  >
+                    <X className="size-3" aria-hidden />
+                    Clear
+                  </button>
                 )}
-              >
-                {input.topic.length} / {TOPIC_MAX}
-              </span>
+                <span
+                  className={cn(
+                    'font-mono text-[10px] tabular-nums',
+                    remaining < 40 ? 'text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {input.topic.length} / {TOPIC_MAX}
+                </span>
+              </div>
             }
           >
             Concept
           </FieldLabel>
           <textarea
+            ref={topicRef}
             id="topic"
             value={input.topic}
             maxLength={TOPIC_MAX}
