@@ -15,13 +15,17 @@ export function ThemeToggle({ className }: { className?: string }) {
   const isLight = mounted && resolvedTheme === 'light'
 
   const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+    const isPointer = event.detail > 0
+    if (isPointer) event.currentTarget.blur()
     const next = isLight ? 'dark' : 'light'
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!document.startViewTransition || reduce) {
       setTheme(next)
       return
     }
-    const { clientX: x, clientY: y } = event
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = isPointer ? event.clientX : rect.left + rect.width / 2
+    const y = isPointer ? event.clientY : rect.top + rect.height / 2
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
     const transition = document.startViewTransition(() => {
       flushSync(() => setTheme(next))
