@@ -33,7 +33,8 @@ The studio also shows a shimmer overlay and a "Rendering frame…" badge in the 
 - Tailwind CSS v4 with custom design tokens
 - Framer Motion for motion and transitions
 - Base UI and shadcn-style primitives
-- Google Gemini 3.5 Flash Lite (text) and Gemini 2.5 Flash Image (concept frames) via `@google/genai`, with the Vercel AI SDK and Zod for validation
+- Google Gemini 3.5 Flash Lite (text) via `@google/genai` with the Vercel AI SDK and Zod for validation
+- Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`) for concept frame stills (with Gemini image fallback)
 
 ## Local setup
 
@@ -47,6 +48,8 @@ Create `.env.local` in the project root:
 
 ```
 GEMINI_API_KEY=your_key_here
+CLOUDFLARE_ACCOUNT_ID=your_account_id
+CLOUDFLARE_API_TOKEN=your_workers_ai_token
 ```
 
 Then start the dev server:
@@ -80,7 +83,7 @@ Guardrails:
 - A per-IP sliding-window rate limit (15 requests per minute) that returns `429` with a `Retry-After` header. The limiter is held in memory per server instance, so it is a best-effort guard rather than a global quota.
 - If Gemini fails or is unavailable, the route returns an offline draft with `source: "draft"` and a mood-matched palette.
 
-`POST /api/thumbnail` accepts `{ visualPrompt }` (10–800 characters) and returns `{ image, source }`, where `image` is a `data:image/...;base64,...` URL of a 16:9 still made with Gemini 2.5 Flash Image. The route adds a no-text guardrail to the prompt.
+`POST /api/thumbnail` accepts `{ visualPrompt }` (10–800 characters) and returns `{ image, source }`, where `image` is a `data:image/...;base64,...` URL of a concept still made with Cloudflare Workers AI (`flux-1-schnell`) or Gemini Image. The route adds a no-text guardrail to the prompt.
 
 | Status | When | Body |
 | --- | --- | --- |

@@ -4,7 +4,8 @@ import { clientKey, createRateLimiter, tooManyRequests } from '@/lib/cuekit/rate
 
 export const maxDuration = 60
 
-const IMAGE_MODEL = 'gemini-2.5-flash-image'
+const CF_IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell'
+const GEMINI_IMAGE_MODEL = 'gemini-2.5-flash-image'
 
 const checkRateLimit = createRateLimiter({ max: 8, windowMs: 60_000 })
 
@@ -20,14 +21,58 @@ function buildImagePrompt(visualPrompt: string) {
   ].join('\n\n')
 }
 
+function sniffImageMime(base64: string, fallback = 'image/png') {
+  if (base64.startsWith('/9j/')) return 'image/jpeg'
+  if (base64.startsWith('iVBOR')) return 'image/png'
+  if (base64.startsWith('UklGR')) return 'image/webp'
+  return fallback
+}
+
 function toDataUrl(base64: string, mimeType?: string) {
-  const mime = mimeType?.startsWith('image/') ? mimeType : 'image/png'
+  const mime = mimeType?.startsWith('image/') ? mimeType : sniffImageMime(base64)
   return `data:${mime};base64,${base64}`
 }
 
-async function generateImage(ai: GoogleGenAI, prompt: string): Promise<string> {
+async function viaCloudflare(accountId: string, apiToken: string, prompt: string): Promise<string> {
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${CF_IMAGE_MODEL}`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prompt, steps: 4 }),
+    signal: AbortSignal.timeout(45_000),
+  })
+
+  const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('image/')) {
+    if (!response.ok) throw new Error(`Cloudflare HTTP ${response.status}`)
+    const base64 = Buffer.from(await response.arrayBuffer()).toString('base64')
+    if (!base64) throw new Error('Cloudflare returned empty image bytes')
+    return toDataUrl(base64, contentType.split(';')[0])
+  }
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    success?: boolean
+    result?: { image?: string }
+    errors?: { message?: string; code?: number }[]
+  }
+
+  if (!response.ok || payload.success === false || !payload.result?.image) {
+    const detail = payload.errors?.[0]?.message || `Cloudflare HTTP ${response.status}`
+    const err = new Error(detail) as Error & { status?: number }
+    err.status = response.status
+    throw err
+  }
+
+  return toDataUrl(payload.result.image)
+}
+
+async function viaGeminiImage(apiKey: string, prompt: string): Promise<string> {
+  const ai = new GoogleGenAI({ apiKey })
   const response = await ai.models.generateContent({
-    model: IMAGE_MODEL,
+    model: GEMINI_IMAGE_MODEL,
     contents: prompt,
     config: {
       responseModalities: [Modality.IMAGE],
@@ -63,31 +108,49 @@ export async function POST(request: Request) {
     )
   }
 
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    console.error('[cuekit] GEMINI_API_KEY is not set; skipping concept frame generation')
+  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
+  const cfApiToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
+  const geminiKey = (process.env.GEMINI_IMAGE_API_KEY || process.env.GEMINI_API_KEY)?.trim()
+
+  if ((!cfAccountId || !cfApiToken) && !geminiKey) {
+    console.error('[cuekit] neither Cloudflare AI nor Gemini key is set; skipping concept frame generation')
     return Response.json({ error: 'Frame generation is not configured.' }, { status: 503 })
   }
 
-  const ai = new GoogleGenAI({ apiKey })
   const prompt = buildImagePrompt(parsed.data.visualPrompt)
+  let lastError: unknown = null
 
-  try {
-    const image = await generateImage(ai, prompt)
-    return Response.json({ image, source: 'gemini' })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    if (/RESOURCE_EXHAUSTED|429|quota/i.test(message)) {
-      console.error('[cuekit] image generation rate-limited:', message.slice(0, 200))
-      return Response.json(
-        { error: 'Frame generation is rate-limited right now. Showing the palette card instead.' },
-        { status: 429, headers: { 'Retry-After': '60' } },
-      )
+  if (cfAccountId && cfApiToken) {
+    try {
+      const image = await viaCloudflare(cfAccountId, cfApiToken, prompt)
+      return Response.json({ image, source: 'cloudflare' })
+    } catch (error) {
+      lastError = error
+      console.error('[cuekit] cloudflare image generation failed:', (error as Error).message)
     }
-    console.error('[cuekit] image generation failed:', message.slice(0, 200))
+  }
+
+  if (geminiKey) {
+    try {
+      const image = await viaGeminiImage(geminiKey, prompt)
+      return Response.json({ image, source: 'gemini' })
+    } catch (error) {
+      lastError = error
+      console.error('[cuekit] gemini image generation failed:', (error as Error).message)
+    }
+  }
+
+  const message = lastError instanceof Error ? lastError.message : String(lastError)
+  const status = (lastError as { status?: number } | null)?.status
+  if (status === 429 || /RESOURCE_EXHAUSTED|429|quota/i.test(message)) {
     return Response.json(
-      { error: 'Frame generation failed. Showing the palette card instead.' },
-      { status: 502 },
+      { error: 'Frame generation is rate-limited right now. Showing the palette card instead.' },
+      { status: 429, headers: { 'Retry-After': '60' } },
     )
   }
+
+  return Response.json(
+    { error: 'Frame generation failed. Showing the palette card instead.' },
+    { status: 502 },
+  )
 }
