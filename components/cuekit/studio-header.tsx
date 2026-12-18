@@ -10,9 +10,9 @@ export type EngineStatus = 'ready' | 'generating' | 'demo'
 
 const STATUS_PILL: Record<EngineStatus, { label: string; dot: string; text?: string; hint: string }> = {
   ready: {
-    label: 'Ready · Gemini 2.5',
+    label: 'Ready · Gemini 3.5',
     dot: 'bg-success',
-    hint: 'Connected. Generation runs on Gemini 2.5 Flash.',
+    hint: 'Connected. Generation runs on Gemini 3.5 Flash Lite.',
   },
   generating: {
     label: 'Generating…',

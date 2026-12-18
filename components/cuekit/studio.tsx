@@ -31,8 +31,8 @@ const HISTORY_LIMIT = 10
 type MobileTab = 'titles' | 'preview' | 'thumb' | 'copy'
 
 const SOURCE_LABEL: Record<PackSource, string> = {
-  gemini: 'Gemini 2.5 Flash',
-  gateway: 'Gemini 2.5 Flash · Gateway',
+  gemini: 'Gemini 3.5 Flash Lite',
+  gateway: 'Gemini 3.5 Flash Lite · Gateway',
   draft: 'Offline draft',
   sample: 'Sample pack',
 }

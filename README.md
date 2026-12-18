@@ -19,13 +19,21 @@ Built for AI filmmakers and musicians who want packaging that earns clicks hones
 - **Quick starts** — Four one-click presets for a cyberpunk short film, synthwave single, sci-fi teaser, or AI music video breakdown.
 - **Share cards** — Open Graph and Twitter card metadata with a generated 1200×630 preview image (obsidian and amber, brand mark, headline, and feature chips), so shared links render a sharp card.
 
+## Screenshots
+
+![Live preview with preset artwork](./screenshots/preview.png)
+
+![Palette fallback card when no image is available](./screenshots/fallback.png)
+
+The studio also shows a shimmer overlay and a "Rendering frame…" badge in the Thumbnail panel while an AI concept frame is being generated.
+
 ## Tech stack
 
 - [Next.js 16](https://nextjs.org) (App Router) with React 19 and TypeScript
 - Tailwind CSS v4 with custom design tokens
 - Framer Motion for motion and transitions
 - Base UI and shadcn-style primitives
-- Google Gemini 2.5 Flash (text) and Gemini 2.5 Flash Image (concept frames) via `@google/genai`, with the Vercel AI SDK and Zod for validation
+- Google Gemini 3.5 Flash Lite (text) and Gemini 2.5 Flash Image (concept frames) via `@google/genai`, with the Vercel AI SDK and Zod for validation
 
 ## Local setup
 

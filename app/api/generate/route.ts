@@ -17,7 +17,7 @@ import {
 
 export const maxDuration = 60
 
-const MODEL = 'gemini-2.5-flash'
+const MODEL = 'gemini-3.5-flash-lite'
 
 const checkRateLimit = createRateLimiter({ max: 15, windowMs: 60_000 })
 
